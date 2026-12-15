@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@800&display=swap">
 <style>
   :root {
     color-scheme: dark;
@@ -29,7 +28,6 @@
     --plate: #f7f7f3;
     --plate-ink: #141414;
     --ui: "Overpass", "Roboto", system-ui, sans-serif;
-    --stencil: "Big Shoulders Stencil Display", "Impact", "Arial Narrow", sans-serif;
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
   }
@@ -140,19 +138,11 @@
     background: var(--warn); color: #241a00; font-size: 13px; font-weight: 600;
     padding: 4px 10px 2px; border-radius: 99px;
   }
-  /* Painted bay with the space number */
-  .bay {
-    width: 92px; height: 112px; position: relative; display: grid; place-items: center;
-    border: 5px solid var(--paint); border-bottom: 0; border-radius: 2px 2px 0 0;
-  }
-  .bay small {
-    position: absolute; top: 6px; left: 0; right: 0; text-align: center;
-    font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .8;
-  }
-  .bay b { font: 800 64px/1 var(--stencil); color: var(--paint); padding-top: 14px; font-variant-numeric: tabular-nums; }
-  .bay b.long { font-size: 42px; }
-  .bay.empty { border-style: dashed; opacity: .55; }
-  .bay.empty b { font-size: 40px; }
+  /* Space number */
+  .bay { min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .bay small { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+  .bay b { font: 800 68px/1 var(--ui); padding-top: 8px; font-variant-numeric: tabular-nums; }
+  .bay b.long { font-size: 44px; }
 
   /* ---------- Controls ---------- */
   .controls {
@@ -231,7 +221,7 @@
     display: flex; align-items: center; gap: 12px; padding: 10px 2px;
     border-bottom: 1px solid var(--line);
   }
-  .rows .spot { margin-left: auto; font: 800 30px/1 var(--stencil); color: var(--paint); font-variant-numeric: tabular-nums; }
+  .rows .spot { margin-left: auto; font: 800 28px/1 var(--ui); color: var(--paint); font-variant-numeric: tabular-nums; }
   .rows .spot small { font: 600 12px/1 var(--ui); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-right: 6px; }
   .rows .time { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
   .empty { color: var(--muted); padding: 24px 0; text-align: center; }
@@ -293,7 +283,7 @@
       <div class="plate lg blank" id="plate"><div class="eu"><svg viewBox="0 0 20 20"><use href="#i-stars"/></svg>S</div><div class="reg" id="plateTxt">ABC 123</div></div>
       <div><span class="note" id="note" hidden></span></div>
     </div>
-    <div class="bay empty" id="bay"><small>Plats</small><b id="spot">–</b></div>
+    <div class="bay" id="bay" hidden><small>Plats</small><b id="spot">–</b></div>
   </section>
 
   <nav class="controls">
@@ -455,7 +445,7 @@ function show(r) {
   $("plate").classList.remove("blank");
   $("plateTxt").textContent = pretty(r.plate);
   const spot = r.onList && r.spot ? r.spot : "";
-  $("bay").classList.toggle("empty", !spot);
+  $("bay").hidden = !spot;
   $("spot").textContent = spot || "–";
   $("spot").classList.toggle("long", spot.length > 2);
   $("note").hidden = !r.near;
@@ -470,7 +460,7 @@ function resetResult() {
   $("verdict").textContent = "Väntar på skylt";
   $("plate").classList.add("blank");
   $("plateTxt").textContent = "ABC 123";
-  $("bay").classList.add("empty"); $("spot").textContent = "–"; $("spot").classList.remove("long");
+  $("bay").hidden = true; $("spot").textContent = ""; $("spot").classList.remove("long");
   $("note").hidden = true;
   lastShown = "";
 }
