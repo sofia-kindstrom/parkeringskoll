@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1317">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Parkeringskoll</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #0f1317;
+    --surface: #1a2129;
+    --line: #2b3540;
+    --text: #eef2f5;
+    --muted: #8d9aa6;
+    --ok: #17a653;
+    --ok-deep: #0c6e35;
+    --bad: #d9342b;
+    --bad-deep: #8e1d17;
+    --plate: #f6f6f1;
+    --plate-ink: #111;
+    --eu: #1f4fa8;
+    --font: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font: 500 17px/1.35 var(--font);
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+    -webkit-tap-highlight-color: transparent;
+  }
+  [hidden] { display: none !important; }
+  button {
+    font: 700 18px/1 var(--font);
+    letter-spacing: .02em;
+    border: 0;
+    border-radius: 10px;
+    padding: 14px 18px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid #6aa8ff; outline-offset: 2px; }
+  button.primary { background: var(--text); color: var(--ground); }
+
+  .app { display: flex; flex-direction: column; height: 100%; max-width: 640px; margin: 0 auto; }
+
+  /* Camera */
+  .cam { position: relative; background: #000; aspect-ratio: 4 / 3; max-width: 100%; overflow: hidden; flex: none; }
+  .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .guide {
+    position: absolute; left: 10%; width: 80%; top: 50%;
+    aspect-ratio: 3.6 / 1; transform: translateY(-50%);
+    border: 3px solid rgba(255,255,255,.85); border-radius: 8px;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.35);
+  }
+  .cam-msg {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    padding: 24px; color: var(--muted); font-size: 18px;
+  }
+  .status {
+    position: absolute; left: 12px; bottom: 10px; font-size: 14px; color: #fff;
+    background: rgba(0,0,0,.55); padding: 4px 10px; border-radius: 99px;
+  }
+
+  /* Result */
+  .result {
+    flex: 1; min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 20px 16px; background: var(--surface); transition: background .15s;
+  }
+  .result.ok { background: var(--ok); }
+  .result.bad { background: var(--bad); }
+  .verdict { font-size: 22px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .plate {
+    display: flex; align-items: stretch; background: var(--plate); color: var(--plate-ink);
+    border: 3px solid #111; border-radius: 8px; overflow: hidden; min-width: 230px; max-width: 100%;
+  }
+  .plate .eu { background: var(--eu); color: #fff; font-size: 15px; font-weight: 700; display: grid; place-items: end center; padding: 6px 7px; }
+  .plate .txt { flex: 1; font-size: 52px; font-weight: 700; letter-spacing: .06em; padding: 2px 16px; text-align: center; font-variant-numeric: tabular-nums; }
+  .spot { font-size: 20px; font-weight: 600; min-height: 1.4em; text-align: center; }
+  .spot b { font-size: 64px; font-weight: 800; line-height: 1; display: block; font-variant-numeric: tabular-nums; }
+  .note { font-size: 15px; opacity: .9; min-height: 1.2em; text-align: center; }
+
+  /* Bar */
+  .bar { display: flex; gap: 10px; padding: 12px 16px; flex: none; }
+  .bar button { flex: 1; }
+
+  /* Sheets */
+  .sheet {
+    position: fixed; inset: 0; background: var(--ground); z-index: 10; overflow-y: auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  .sheet-inner { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .sheet h2 { margin: 0; font-size: 28px; font-weight: 800; }
+  .sheet p { margin: 0; color: var(--muted); }
+  textarea {
+    width: 100%; min-height: 45vh; resize: vertical; background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: 600 20px/1.5 var(--font); letter-spacing: .05em; text-transform: uppercase;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row button { flex: 1; }
+  .count { color: var(--muted); font-size: 15px; }
+  ul.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  ul.log li {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    background: var(--surface); border-left: 6px solid var(--bad); border-radius: 8px; padding: 10px 14px;
+  }
+  ul.log .p { font-size: 26px; font-weight: 700; letter-spacing: .06em; }
+  ul.log .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); }
+  .switch { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+  .switch input { width: 24px; height: 24px; }
+
+  @media (prefers-reduced-motion: reduce) { .result { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="guide" id="guide" hidden></div>
+    <div class="cam-msg" id="camMsg">Tryck på <b>&nbsp;Starta kameran&nbsp;</b> och håll skylten inom ramen.</div>
+    <div class="status" id="status" hidden></div>
+  </div>
+
+  <div class="result" id="result" aria-live="polite">
+    <div class="verdict" id="verdict">Väntar på skylt</div>
+    <div class="plate"><div class="eu">S</div><div class="txt" id="plateTxt">––––––</div></div>
+    <div class="spot" id="spot"></div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <div class="bar">
+    <button class="primary" id="startBtn">Starta kameran</button>
+    <button id="listBtn">Lista</button>
+    <button id="logBtn">Röda (<span id="logCount">0</span>)</button>
+  </div>
+</div>
+
+<section class="sheet" id="listSheet" hidden>
+  <div class="sheet-inner">
+    <h2>Tillåtna bilar</h2>
+    <p>En bil per rad: registreringsnummer, mellanslag, platsnummer. Platsnummer kan utelämnas.</p>
+    <textarea id="listInput" spellcheck="false" autocapitalize="characters" autocomplete="off"></textarea>
+    <div class="count" id="listCount"></div>
+    <label class="switch"><input type="checkbox" id="soundOn" checked> Ljud och vibration</label>
+    <div class="row">
+      <button class="primary" id="listSave">Spara</button>
+      <button id="listCancel">Avbryt</button>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="logSheet" hidden>
+  <div class="sheet-inner">
+    <h2>Röda bilar</h2>
+    <p>Bilar som inte finns på listan, från den här rundan.</p>
+    <ul class="log" id="logList"></ul>
+    <div class="row">
+      <button id="logClear">Töm listan</button>
+      <button class="primary" id="logClose">Stäng</button>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+// ---------- Plate logic ----------
+const TO_LETTER = { "0": "O", "1": "I", "2": "Z", "4": "A", "5": "S", "6": "G", "7": "T", "8": "B" };
+const TO_DIGIT = { O: "0", D: "0", Q: "0", U: "0", I: "1", L: "1", J: "1", Z: "2", A: "4", S: "5", G: "6", T: "7", B: "8" };
+
+function clean(s) { return (s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+
+function parseList(text) {
+  const map = new Map();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().toUpperCase();
+    if (!line) continue;
+    const m = line.match(/^([A-Z0-9 ]+?)\s*[\s,;:\t-]\s*(\S+)$/);
+    let plate, spot = "";
+    if (m && /\d/.test(m[2]) && clean(m[1]).length >= 2) { plate = clean(m[1]); spot = m[2]; }
+    else plate = clean(line);
+    if (plate.length >= 2) map.set(plate, spot);
+  }
+  return map;
+}
+
+// Swedish standard format: ABC123 or ABC12D.
+function normalizeStd(w) {
+  let out = "", fixes = 0;
+  for (let i = 0; i < 6; i++) {
+    let c = w[i];
+    if (i < 3 && /\d/.test(c)) { c = TO_LETTER[c]; fixes++; }
+    else if ((i === 3 || i === 4) && /[A-Z]/.test(c)) { c = TO_DIGIT[c]; fixes++; }
+    if (!c) return null;
+    out += c;
+  }
+  return { plate: out, fixes };
+}
+
+function hamming(a, b) {
+  if (a.length !== b.length) return 99;
+  let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+  return d;
+}
+
+// Returns {plate, read, spot, onList, near} or null.
+function judge(ocrText, list) {
+  const lines = ocrText.split(/\n/).map(clean).filter(l => l.length >= 2);
+  const joined = lines.join("");
+  // 1. A listed plate appears as written (also custom plates).
+  for (const [plate, spot] of list) {
+    if (lines.some(l => l.includes(plate)) || joined.includes(plate)) return { plate, read: plate, spot, onList: true, near: false };
+  }
+  // 2. Standard-format candidates from every 6-char window.
+  const cands = [];
+  for (const l of lines) {
+    for (let i = 0; i + 6 <= l.length; i++) {
+      const n = normalizeStd(l.slice(i, i + 6));
+      if (n && n.fixes <= 2) cands.push(n);
+    }
+  }
+  if (!cands.length) return null;
+  cands.sort((a, b) => a.fixes - b.fixes);
+  for (const c of cands) {
+    if (list.has(c.plate)) return { plate: c.plate, read: c.plate, spot: list.get(c.plate), onList: true, near: false };
+  }
+  for (const c of cands) {
+    for (const [plate, spot] of list) {
+      if (hamming(c.plate, plate) === 1) return { plate, read: c.plate, spot, onList: true, near: true };
+    }
+  }
+  return { plate: cands[0].plate, read: cands[0].plate, spot: "", onList: false, near: false };
+}
+
+// ---------- Storage ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const EXAMPLE = "ABC123 12\nXYZ98L 43";
+let listText = store.get("pk.list", EXAMPLE);
+let list = parseList(listText);
+let soundOn = store.get("pk.sound", "1") === "1";
+let redLog = [];
+try { redLog = JSON.parse(store.get("pk.log", "[]")); } catch { redLog = []; }
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const video = $("video"), resultEl = $("result");
+let holdUntil = 0, lastShown = "", pending = { plate: "", n: 0 };
+
+function setStatus(t) { $("status").hidden = !t; $("status").textContent = t; }
+
+function show(r) {
+  resultEl.classList.toggle("ok", r.onList);
+  resultEl.classList.toggle("bad", !r.onList);
+  $("verdict").textContent = r.onList ? "Finns på listan" : "Finns inte på listan";
+  $("plateTxt").textContent = r.plate;
+  $("spot").innerHTML = r.onList && r.spot ? `Plats<b>${r.spot}</b>` : "";
+  $("note").textContent = r.near ? `Läste ${r.read}. Kontrollera skylten.` : "";
+  holdUntil = Date.now() + 4000;
+  if (r.plate !== lastShown) { signal(r.onList); lastShown = r.plate; }
+}
+
+function resetResult() {
+  resultEl.classList.remove("ok", "bad");
+  $("verdict").textContent = "Väntar på skylt";
+  $("plateTxt").textContent = "––––––";
+  $("spot").textContent = ""; $("note").textContent = "";
+  lastShown = "";
+}
+
+let audio;
+function signal(ok) {
+  if (!soundOn) return;
+  try { navigator.vibrate && navigator.vibrate(ok ? 80 : [200, 80, 200]); } catch {}
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = ok ? "sine" : "square"; o.frequency.value = ok ? 1100 : 220;
+    g.gain.value = .15; o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + (ok ? .12 : .35));
+  } catch {}
+}
+
+function logRed(plate) {
+  const now = Date.now();
+  const hit = redLog.find(e => e.plate === plate);
+  if (hit) { hit.time = now; } else redLog.unshift({ plate, time: now });
+  store.set("pk.log", JSON.stringify(redLog));
+  renderLogCount();
+}
+function renderLogCount() { $("logCount").textContent = redLog.length; }
+function renderLog() {
+  const ul = $("logList"); ul.innerHTML = "";
+  if (!redLog.length) { ul.innerHTML = '<li class="empty" style="border:0;background:none;padding:0">Inga röda bilar än.</li>'; return; }
+  for (const e of redLog) {
+    const li = document.createElement("li");
+    const t = new Date(e.time).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+    li.innerHTML = `<span class="p"></span><span class="t">${t}</span>`;
+    li.querySelector(".p").textContent = e.plate;
+    ul.appendChild(li);
+  }
+}
+renderLogCount();
+
+// List sheet
+function updateCount() { $("listCount").textContent = `${parseList($("listInput").value).size} bilar på listan`; }
+$("listBtn").onclick = () => { $("listInput").value = listText; $("soundOn").checked = soundOn; updateCount(); $("listSheet").hidden = false; };
+$("listInput").oninput = updateCount;
+$("listCancel").onclick = () => { $("listSheet").hidden = true; };
+$("listSave").onclick = () => {
+  listText = $("listInput").value; list = parseList(listText); store.set("pk.list", listText);
+  soundOn = $("soundOn").checked; store.set("pk.sound", soundOn ? "1" : "0");
+  $("listSheet").hidden = true; resetResult();
+};
+// Log sheet
+$("logBtn").onclick = () => { renderLog(); $("logSheet").hidden = false; };
+$("logClose").onclick = () => { $("logSheet").hidden = true; };
+$("logClear").onclick = () => { redLog = []; store.set("pk.log", "[]"); renderLog(); renderLogCount(); };
+
+// ---------- Camera + OCR ----------
+let worker, running = false, wakeLock;
+const crop = document.createElement("canvas");
+const ctx = crop.getContext("2d", { willReadFrequently: true });
+
+async function start() {
+  if (running) { stop(); return; }
+  $("startBtn").disabled = true;
+  try {
+    $("camMsg").textContent = "Startar kameran …";
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
+    });
+    video.srcObject = stream; await video.play();
+    $("camMsg").hidden = true; $("guide").hidden = false;
+    if (!worker) {
+      setStatus("Laddar textläsaren …");
+      worker = await Tesseract.createWorker("eng", 1);
+      await worker.setParameters({
+        tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ",
+        tessedit_pageseg_mode: "6",
+      });
+    }
+    try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+    running = true; setStatus("Läser …");
+    $("startBtn").textContent = "Stoppa"; $("startBtn").classList.remove("primary");
+    loop();
+  } catch (e) {
+    $("camMsg").hidden = false;
+    $("camMsg").textContent = e && e.name === "NotAllowedError"
+      ? "Kameran är blockerad. Tillåt kameran för den här sidan i webbläsarens inställningar och försök igen."
+      : "Kameran kunde inte starta. Ladda om sidan och försök igen.";
+    setStatus("");
+  } finally { $("startBtn").disabled = false; }
+}
+
+function stop() {
+  running = false;
+  const s = video.srcObject; if (s) s.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  try { wakeLock && wakeLock.release(); } catch {}
+  $("guide").hidden = true; $("camMsg").hidden = false;
+  $("camMsg").innerHTML = "Tryck på <b>&nbsp;Starta kameran&nbsp;</b> och håll skylten inom ramen.";
+  $("startBtn").textContent = "Starta kameran"; $("startBtn").classList.add("primary");
+  setStatus("");
+}
+
+// Copy the part of the frame under the guide box, enlarged and in grey.
+function grab() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return false;
+  const box = video.getBoundingClientRect(), g = $("guide").getBoundingClientRect();
+  const scale = Math.max(box.width / vw, box.height / vh);
+  const offX = (vw * scale - box.width) / 2, offY = (vh * scale - box.height) / 2;
+  const sx = (g.left - box.left + offX) / scale, sy = (g.top - box.top + offY) / scale;
+  const sw = g.width / scale, sh = g.height / scale;
+  const W = 900, H = Math.round(W * sh / sw);
+  crop.width = W; crop.height = H;
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  let lo = 255, hi = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+    d[i] = y; if (y < lo) lo = y; if (y > hi) hi = y;
+  }
+  const k = 255 / Math.max(40, hi - lo);
+  for (let i = 0; i < d.length; i += 4) { const y = (d[i] - lo) * k; d[i] = d[i + 1] = d[i + 2] = y; }
+  ctx.putImageData(img, 0, 0);
+  return true;
+}
+
+async function loop() {
+  while (running) {
+    if (document.hidden || !grab()) { await new Promise(r => setTimeout(r, 300)); continue; }
+    let text = "";
+    try { text = (await worker.recognize(crop)).data.text; } catch { continue; }
+    if (!running) break;
+    const r = judge(text, list);
+    if (r && r.onList) { pending = { plate: "", n: 0 }; show(r); }
+    else if (r) {
+      // A red result must be read twice in a row, so one bad read gives no alarm.
+      pending = pending.plate === r.plate ? { plate: r.plate, n: pending.n + 1 } : { plate: r.plate, n: 1 };
+      if (pending.n >= 2) { show(r); logRed(r.plate); }
+    } else if (Date.now() > holdUntil && lastShown) { resetResult(); }
+  }
+}
+
+$("startBtn").onclick = start;
+document.addEventListener("visibilitychange", async () => {
+  if (!document.hidden && running) { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {} }
+});
+</script>
+</body>
+</html>
