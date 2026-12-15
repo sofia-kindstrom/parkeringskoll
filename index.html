@@ -3,172 +3,339 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1317">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111417">
 <title>Parkeringskoll</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@800&display=swap">
 <style>
   :root {
     color-scheme: dark;
-    --ground: #0f1317;
-    --surface: #1a2129;
-    --line: #2b3540;
-    --text: #eef2f5;
-    --muted: #8d9aa6;
-    --ok: #17a653;
-    --ok-deep: #0c6e35;
-    --bad: #d9342b;
-    --bad-deep: #8e1d17;
-    --plate: #f6f6f1;
-    --plate-ink: #111;
-    --eu: #1f4fa8;
-    --font: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+    --asphalt: #111417;
+    --asphalt-2: #1b2025;
+    --asphalt-3: #262c33;
+    --line: rgba(255,255,255,.12);
+    --paint: #f3f0e6;
+    --text: #f2f4f1;
+    --muted: #9aa3ab;
+    --sign: #0b5cb5;
+    --star: #f6cc1c;
+    --go: #17a957;
+    --go-deep: #0c6b37;
+    --stop: #df3a2d;
+    --stop-deep: #93201a;
+    --warn: #f3b61f;
+    --plate: #f7f7f3;
+    --plate-ink: #141414;
+    --ui: "Overpass", "Roboto", system-ui, sans-serif;
+    --stencil: "Big Shoulders Stencil Display", "Impact", "Arial Narrow", sans-serif;
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    margin: 0;
-    background: var(--ground);
-    color: var(--text);
-    font: 500 17px/1.35 var(--font);
-    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
-    -webkit-tap-highlight-color: transparent;
+    margin: 0; background: var(--asphalt); color: var(--text);
+    font: 400 16px/1.4 var(--ui); -webkit-tap-highlight-color: transparent; overflow: hidden;
   }
   [hidden] { display: none !important; }
-  button {
-    font: 700 18px/1 var(--font);
-    letter-spacing: .02em;
-    border: 0;
-    border-radius: 10px;
-    padding: 14px 18px;
-    background: var(--surface);
-    color: var(--text);
-    cursor: pointer;
-  }
-  button:focus-visible, textarea:focus-visible { outline: 3px solid #6aa8ff; outline-offset: 2px; }
-  button.primary { background: var(--text); color: var(--ground); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible, textarea:focus-visible, label:focus-within { outline: 3px solid #7fb6ff; outline-offset: 3px; }
+  svg { display: block; }
 
-  .app { display: flex; flex-direction: column; height: 100%; max-width: 640px; margin: 0 auto; }
+  /* ---------- Stage ---------- */
+  .app { position: fixed; inset: 0; overflow: hidden; }
+  .feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--asphalt); }
+  /* Painted bays on asphalt, shown while the camera is off */
+  .lot {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(to bottom, var(--asphalt) 0 46%, transparent 46%),
+      repeating-linear-gradient(90deg, transparent 0 calc(25% - 3px), rgba(243,240,230,.16) calc(25% - 3px) 25%),
+      var(--asphalt);
+  }
+  .lot::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 46%; height: 3px; background: rgba(243,240,230,.16);
+  }
+  .shade { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(0,0,0,.55), transparent 22%, transparent 48%, rgba(0,0,0,.7) 78%); }
+  .edge { position: absolute; inset: 0; pointer-events: none; transition: box-shadow .18s; }
+  .app.ok .edge { box-shadow: inset 0 0 0 10px var(--go); }
+  .app.bad .edge { box-shadow: inset 0 0 0 10px var(--stop); }
 
-  /* Camera */
-  .cam { position: relative; background: #000; aspect-ratio: 4 / 3; max-width: 100%; overflow: hidden; flex: none; }
-  .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .guide {
-    position: absolute; left: 10%; width: 80%; top: 50%;
-    aspect-ratio: 3.6 / 1; transform: translateY(-50%);
-    border: 3px solid rgba(255,255,255,.85); border-radius: 8px;
-    box-shadow: 0 0 0 9999px rgba(0,0,0,.35);
+  /* ---------- Top bar ---------- */
+  .top {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    padding: calc(var(--safe-t) + 14px) 16px 0; display: flex; align-items: center; gap: 12px;
   }
-  .cam-msg {
-    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-    padding: 24px; color: var(--muted); font-size: 18px;
+  .psign {
+    width: 40px; height: 40px; border-radius: 7px; background: var(--sign); flex: none;
+    border: 2px solid #fff; display: grid; place-items: center;
+    font: 800 28px/1 var(--ui); color: #fff; padding-top: 4px;
   }
-  .status {
-    position: absolute; left: 12px; bottom: 10px; font-size: 14px; color: #fff;
-    background: rgba(0,0,0,.55); padding: 4px 10px; border-radius: 99px;
+  .brand { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+  .brand b { font-weight: 800; font-size: 19px; letter-spacing: .01em; }
+  .brand span { font-size: 13px; color: var(--muted); }
+  .chip {
+    margin-left: auto; font-size: 13px; font-weight: 600; padding: 6px 11px 4px; border-radius: 99px;
+    background: rgba(0,0,0,.5); display: flex; align-items: center; gap: 7px; white-space: nowrap;
   }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--go); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
 
-  /* Result */
-  .result {
-    flex: 1; min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; padding: 20px 16px; background: var(--surface); transition: background .15s;
+  /* ---------- Viewfinder ---------- */
+  .frame {
+    position: absolute; z-index: 1; left: 50%; top: 34%; width: min(84%, 520px);
+    aspect-ratio: 3.4 / 1; transform: translate(-50%, -50%);
   }
-  .result.ok { background: var(--ok); }
-  .result.bad { background: var(--bad); }
-  .verdict { font-size: 22px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .frame i { position: absolute; width: 30px; height: 30px; border: 4px solid var(--paint); }
+  .frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+  .frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+  .frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+  .frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+  .frame-hint {
+    position: absolute; left: 0; right: 0; top: calc(100% + 12px); text-align: center;
+    font-size: 14px; font-weight: 600; color: rgba(255,255,255,.85); text-shadow: 0 1px 3px #000;
+  }
+  .app.ok .frame i { border-color: var(--go); }
+  .app.bad .frame i { border-color: var(--stop); }
+
+  /* ---------- Plate ---------- */
   .plate {
-    display: flex; align-items: stretch; background: var(--plate); color: var(--plate-ink);
-    border: 3px solid #111; border-radius: 8px; overflow: hidden; min-width: 230px; max-width: 100%;
+    display: inline-flex; align-items: stretch; background: var(--plate); color: var(--plate-ink);
+    border: 2px solid #1a1a1a; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 0 rgba(0,0,0,.25);
+    --h: 52px; height: var(--h);
   }
-  .plate .eu { background: var(--eu); color: #fff; font-size: 15px; font-weight: 700; display: grid; place-items: end center; padding: 6px 7px; }
-  .plate .txt { flex: 1; font-size: 52px; font-weight: 700; letter-spacing: .06em; padding: 2px 16px; text-align: center; font-variant-numeric: tabular-nums; }
-  .spot { font-size: 20px; font-weight: 600; min-height: 1.4em; text-align: center; }
-  .spot b { font-size: 64px; font-weight: 800; line-height: 1; display: block; font-variant-numeric: tabular-nums; }
-  .note { font-size: 15px; opacity: .9; min-height: 1.2em; text-align: center; }
+  .plate .eu {
+    width: calc(var(--h) * .42); background: var(--sign); color: #fff; flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: calc(var(--h) * .1) 0 calc(var(--h) * .06);
+    font: 800 calc(var(--h) * .3)/1 var(--ui);
+  }
+  .plate .eu svg { width: 72%; height: auto; }
+  .plate .reg {
+    padding: calc(var(--h) * .12) calc(var(--h) * .24) 0; display: flex; align-items: center;
+    font: 800 calc(var(--h) * .7)/1 var(--ui); letter-spacing: .04em; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .plate.blank .reg { color: #b9b9b2; }
+  .plate.sm { --h: 34px; }
 
-  /* Bar */
-  .bar { display: flex; gap: 10px; padding: 12px 16px; flex: none; }
-  .bar button { flex: 1; }
+  /* ---------- Result card ---------- */
+  .card {
+    position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 116px);
+    max-width: 560px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center;
+    padding: 16px; border-radius: 18px;
+    background: rgba(17,20,23,.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--line); transition: background .18s;
+  }
+  .app.ok .card { background: var(--go); border-color: transparent; }
+  .app.bad .card { background: var(--stop); border-color: transparent; }
+  .verdict { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 19px; margin-bottom: 10px; }
+  .verdict .ico { width: 26px; height: 26px; flex: none; }
+  .note {
+    margin-top: 10px; display: inline-flex; gap: 6px; align-items: center;
+    background: var(--warn); color: #241a00; font-size: 13px; font-weight: 600;
+    padding: 4px 10px 2px; border-radius: 99px;
+  }
+  /* Painted bay with the space number */
+  .bay {
+    width: 92px; height: 112px; position: relative; display: grid; place-items: center;
+    border: 5px solid var(--paint); border-bottom: 0; border-radius: 2px 2px 0 0;
+  }
+  .bay small {
+    position: absolute; top: 6px; left: 0; right: 0; text-align: center;
+    font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .8;
+  }
+  .bay b { font: 800 64px/1 var(--stencil); color: var(--paint); padding-top: 14px; font-variant-numeric: tabular-nums; }
+  .bay b.long { font-size: 42px; }
+  .bay.empty { border-style: dashed; opacity: .55; }
+  .bay.empty b { font-size: 40px; }
 
-  /* Sheets */
+  /* ---------- Controls ---------- */
+  .controls {
+    position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
+    padding: 0 24px calc(var(--safe-b) + 18px);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: end;
+  }
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; justify-self: center; position: relative; }
+  .ctl .disc {
+    width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(255,255,255,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .ctl .disc svg { width: 24px; height: 24px; }
+  .badge {
+    position: absolute; top: -4px; right: -8px; min-width: 22px; height: 22px; padding: 3px 6px 0;
+    border-radius: 99px; background: var(--stop); font-size: 12px; font-weight: 800; text-align: center;
+  }
+  .shutter { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; }
+  .shutter .ring {
+    width: 80px; height: 80px; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center;
+  }
+  .shutter .core {
+    width: 62px; height: 62px; border-radius: 50%; background: #fff; transition: all .18s;
+    display: grid; place-items: center; color: var(--asphalt);
+  }
+  .shutter .core svg { width: 28px; height: 28px; }
+  .shutter.on .core { width: 30px; height: 30px; border-radius: 6px; background: var(--stop); }
+  .shutter.on .core svg { display: none; }
+  .shutter:disabled { opacity: .6; }
+
+  .msg {
+    position: absolute; z-index: 1; left: 24px; right: 24px; top: 50%; transform: translateY(-10%);
+    text-align: center; color: var(--muted); font-size: 15px; max-width: 360px; margin: 0 auto;
+  }
+  .msg.error { color: #ffb4ad; }
+
+  /* ---------- Sheets ---------- */
   .sheet {
-    position: fixed; inset: 0; background: var(--ground); z-index: 10; overflow-y: auto;
-    padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    position: fixed; inset: 0; z-index: 10; background: var(--asphalt);
+    display: flex; flex-direction: column;
   }
-  .sheet-inner { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  .sheet h2 { margin: 0; font-size: 28px; font-weight: 800; }
-  .sheet p { margin: 0; color: var(--muted); }
-  textarea {
-    width: 100%; min-height: 45vh; resize: vertical; background: var(--surface); color: var(--text);
-    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
-    font: 600 20px/1.5 var(--font); letter-spacing: .05em; text-transform: uppercase;
+  .sheet-head {
+    padding: calc(var(--safe-t) + 14px) 16px 14px; display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--line);
   }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  .row button { flex: 1; }
-  .count { color: var(--muted); font-size: 15px; }
-  ul.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  ul.log li {
-    display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    background: var(--surface); border-left: 6px solid var(--bad); border-radius: 8px; padding: 10px 14px;
+  .sheet-head h2 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1; padding-top: 4px; }
+  .sheet-head .count { color: var(--muted); font-size: 14px; padding-top: 4px; }
+  .x { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--asphalt-2); display: grid; place-items: center; }
+  .x svg { width: 20px; height: 20px; }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .sheet-body > * { width: 100%; max-width: 560px; margin-inline: auto; }
+  .sheet-foot {
+    padding: 12px 16px calc(var(--safe-b) + 14px); border-top: 1px solid var(--line);
+    display: flex; gap: 10px; background: var(--asphalt);
   }
-  ul.log .p { font-size: 26px; font-weight: 700; letter-spacing: .06em; }
-  ul.log .t { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .empty { color: var(--muted); }
-  .switch { display: flex; align-items: center; gap: 10px; font-size: 18px; }
-  .switch input { width: 24px; height: 24px; }
+  .sheet-foot > * { flex: 1; }
+  .btn {
+    min-height: 52px; border-radius: 12px; padding: 14px 16px 11px; font-weight: 800; font-size: 16px;
+    background: var(--asphalt-3); display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .btn.primary { background: var(--paint); color: var(--asphalt); }
+  .btn.blue { background: var(--sign); color: #fff; }
 
-  @media (prefers-reduced-motion: reduce) { .result { transition: none; } }
+  .import { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .help { color: var(--muted); font-size: 14px; margin: 0; }
+  .help b { color: var(--text); font-weight: 600; }
+  .flash {
+    border-radius: 12px; padding: 12px 14px 10px; font-size: 14px; font-weight: 600;
+    background: rgba(23,169,87,.16); color: #8ce0ad; border: 1px solid rgba(23,169,87,.4);
+  }
+  .flash.err { background: rgba(223,58,45,.14); color: #ffb4ad; border-color: rgba(223,58,45,.4); }
+
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .rows li {
+    display: flex; align-items: center; gap: 12px; padding: 10px 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rows .spot { margin-left: auto; font: 800 30px/1 var(--stencil); color: var(--paint); font-variant-numeric: tabular-nums; }
+  .rows .spot small { font: 600 12px/1 var(--ui); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-right: 6px; }
+  .rows .time { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .empty { color: var(--muted); padding: 24px 0; text-align: center; }
+
+  textarea {
+    width: 100%; min-height: 50vh; resize: vertical; background: var(--asphalt-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+    font: 600 18px/1.6 var(--ui); letter-spacing: .04em; text-transform: uppercase;
+  }
+  .setting {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 16px 12px; background: var(--asphalt-2); border-radius: 12px; font-weight: 600;
+  }
+  .toggle { position: relative; width: 52px; height: 30px; flex: none; }
+  .toggle input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .toggle span { position: absolute; inset: 0; border-radius: 99px; background: var(--asphalt-3); transition: background .15s; pointer-events: none; }
+  .toggle span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .toggle input:checked + span { background: var(--go); }
+  .toggle input:checked + span::after { transform: translateX(22px); }
+  .linkish { color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  @media (min-height: 760px) { .plate.lg { --h: 58px; } }
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="cam">
-    <video id="video" playsinline muted autoplay></video>
-    <div class="guide" id="guide" hidden></div>
-    <div class="cam-msg" id="camMsg">Tryck på <b>&nbsp;Starta kameran&nbsp;</b> och håll skylten inom ramen.</div>
-    <div class="status" id="status" hidden></div>
-  </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0c6b37" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" fill="none" stroke="#93201a" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="7" height="4" rx="1"/><rect x="3" y="14" width="7" height="4" rx="1"/><path d="M14 7h7M14 16h7"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V4H4v13h4"/></symbol>
+  <symbol id="i-stars" viewBox="0 0 20 20"><g fill="#f6cc1c"><circle cx="10" cy="2.5" r="1.2"/><circle cx="13.75" cy="3.5" r="1.2"/><circle cx="16.5" cy="6.25" r="1.2"/><circle cx="17.5" cy="10" r="1.2"/><circle cx="16.5" cy="13.75" r="1.2"/><circle cx="13.75" cy="16.5" r="1.2"/><circle cx="10" cy="17.5" r="1.2"/><circle cx="6.25" cy="16.5" r="1.2"/><circle cx="3.5" cy="13.75" r="1.2"/><circle cx="2.5" cy="10" r="1.2"/><circle cx="3.5" cy="6.25" r="1.2"/><circle cx="6.25" cy="3.5" r="1.2"/></g></symbol>
+</svg>
 
-  <div class="result" id="result" aria-live="polite">
-    <div class="verdict" id="verdict">Väntar på skylt</div>
-    <div class="plate"><div class="eu">S</div><div class="txt" id="plateTxt">––––––</div></div>
-    <div class="spot" id="spot"></div>
-    <div class="note" id="note"></div>
-  </div>
+<div class="app" id="app">
+  <div class="lot" id="lot"></div>
+  <video class="feed" id="video" playsinline muted autoplay hidden></video>
+  <div class="shade"></div>
+  <div class="edge"></div>
 
-  <div class="bar">
-    <button class="primary" id="startBtn">Starta kameran</button>
-    <button id="listBtn">Lista</button>
-    <button id="logBtn">Röda (<span id="logCount">0</span>)</button>
-  </div>
+  <header class="top">
+    <div class="psign" aria-hidden="true">P</div>
+    <div class="brand"><b>Parkeringskoll</b><span id="listInfo"></span></div>
+    <div class="chip" id="status" hidden><i></i><span id="statusTxt"></span></div>
+  </header>
+
+  <div class="frame" id="guide"><i></i><i></i><i></i><i></i><div class="frame-hint" id="hint">Håll skylten inom ramen</div></div>
+  <p class="msg" id="msg">Tryck på <b>Starta</b> och gå långsamt längs raden av bilar.</p>
+
+  <section class="card" id="card" aria-live="polite">
+    <div>
+      <div class="verdict"><svg class="ico" id="vIco"><use href="#i-scan"/></svg><span id="verdict">Väntar på skylt</span></div>
+      <div class="plate lg blank" id="plate"><div class="eu"><svg viewBox="0 0 20 20"><use href="#i-stars"/></svg>S</div><div class="reg" id="plateTxt">ABC 123</div></div>
+      <div><span class="note" id="note" hidden></span></div>
+    </div>
+    <div class="bay empty" id="bay"><small>Plats</small><b id="spot">–</b></div>
+  </section>
+
+  <nav class="controls">
+    <button class="ctl" id="listBtn"><span class="disc"><svg><use href="#i-list"/></svg></span>Lista</button>
+    <button class="shutter" id="startBtn" aria-label="Starta kameran"><span class="ring"><span class="core"><svg><use href="#i-cam"/></svg></span></span><span id="startTxt">Starta</span></button>
+    <button class="ctl" id="logBtn"><span class="disc"><svg><use href="#i-flag"/></svg></span>Röda<span class="badge" id="logCount" hidden>0</span></button>
+  </nav>
 </div>
 
+<!-- List -->
 <section class="sheet" id="listSheet" hidden>
-  <div class="sheet-inner">
-    <h2>Tillåtna bilar</h2>
-    <p>En bil per rad: registreringsnummer, mellanslag, platsnummer. Platsnummer kan utelämnas.</p>
-    <textarea id="listInput" spellcheck="false" autocapitalize="characters" autocomplete="off"></textarea>
-    <div class="count" id="listCount"></div>
-    <label class="switch"><input type="checkbox" id="soundOn" checked> Ljud och vibration</label>
-    <div class="row">
-      <button class="primary" id="listSave">Spara</button>
-      <button id="listCancel">Avbryt</button>
+  <div class="sheet-head"><h2>Listan</h2><span class="count" id="draftCount"></span><button class="x" id="listClose" aria-label="Stäng"><svg><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <div class="import">
+      <button class="btn blue" id="fileBtn"><svg><use href="#i-file"/></svg>Hämta fil</button>
+      <button class="btn" id="textBtn"><svg><use href="#i-paste"/></svg>Skriv / klistra in</button>
     </div>
+    <input type="file" id="fileInput" hidden
+      accept=".xlsx,.xls,.ods,.csv,.txt,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.oasis.opendocument.spreadsheet">
+    <p class="help"><b>Hämta fil:</b> Excel, CSV eller textfil, till exempel en bilaga som du har sparat från ett mejl. Sidan letar själv upp registreringsnummer och platsnummer i filen.</p>
+    <div class="flash" id="flash" hidden></div>
+    <textarea id="listInput" hidden spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="ABC123 12&#10;XYZ98L 43"></textarea>
+    <ul class="rows" id="rows"></ul>
+    <div class="setting"><span>Ljud och vibration</span><label class="toggle"><input type="checkbox" id="soundOn" aria-label="Ljud och vibration"><span></span></label></div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn" id="listCancel">Avbryt</button>
+    <button class="btn primary" id="listSave">Spara listan</button>
   </div>
 </section>
 
+<!-- Red log -->
 <section class="sheet" id="logSheet" hidden>
-  <div class="sheet-inner">
-    <h2>Röda bilar</h2>
-    <p>Bilar som inte finns på listan, från den här rundan.</p>
-    <ul class="log" id="logList"></ul>
-    <div class="row">
-      <button id="logClear">Töm listan</button>
-      <button class="primary" id="logClose">Stäng</button>
-    </div>
+  <div class="sheet-head"><h2>Röda bilar</h2><span class="count" id="logHeadCount"></span><button class="x" id="logClose" aria-label="Stäng"><svg><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="help">Bilar som inte finns på listan. Kopiera listan och skicka den till parkeringsbolaget.</p>
+    <div class="flash" id="logFlash" hidden></div>
+    <ul class="rows" id="logList"></ul>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn" id="logClear">Töm listan</button>
+    <button class="btn primary" id="logCopy"><svg><use href="#i-copy"/></svg>Kopiera</button>
   </div>
 </section>
 
@@ -177,22 +344,38 @@
 // ---------- Plate logic ----------
 const TO_LETTER = { "0": "O", "1": "I", "2": "Z", "4": "A", "5": "S", "6": "G", "7": "T", "8": "B" };
 const TO_DIGIT = { O: "0", D: "0", Q: "0", U: "0", I: "1", L: "1", J: "1", Z: "2", A: "4", S: "5", G: "6", T: "7", B: "8" };
+const STD = /^[A-Z]{3}\d{2}[A-Z0-9]$/;
+const HEADER = /^(REG|PLATS|BIL|NAMN|NR|NUMMER|LGH|TEL|ÄGARE|AGARE)/;
 
-function clean(s) { return (s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function clean(s) { return String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function pretty(p) { return STD.test(p) ? p.slice(0, 3) + " " + p.slice(3) : p; }
+function isSpot(c, plate) { const t = String(c ?? "").trim(); return t.length > 0 && t.length <= 5 && /\d/.test(t) && clean(t) !== plate; }
 
-function parseList(text) {
-  const map = new Map();
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim().toUpperCase();
-    if (!line) continue;
-    const m = line.match(/^([A-Z0-9 ]+?)\s*[\s,;:\t-]\s*(\S+)$/);
-    let plate, spot = "";
-    if (m && /\d/.test(m[2]) && clean(m[1]).length >= 2) { plate = clean(m[1]); spot = m[2]; }
-    else plate = clean(line);
-    if (plate.length >= 2) map.set(plate, spot);
+// One row of cells (from a file or a line of text) to {plate, spot}, or null.
+function rowToEntry(cells) {
+  cells = cells.map(c => String(c ?? "").trim()).filter(Boolean);
+  let plate = "", used = [];
+  for (let i = 0; i < cells.length && !plate; i++) if (STD.test(clean(cells[i]))) { plate = clean(cells[i]); used = [i]; }
+  for (let i = 0; i + 1 < cells.length && !plate; i++) {
+    const j = clean(cells[i] + cells[i + 1]);
+    if (STD.test(j)) { plate = j; used = [i, i + 1]; }
   }
+  if (!plate) {
+    const i = cells.findIndex(c => { const k = clean(c); return k.length >= 2 && k.length <= 7 && /[A-Z]/.test(k) && !HEADER.test(k); });
+    if (i < 0) return null;
+    plate = clean(cells[i]); used = [i];
+  }
+  const s = cells.find((c, i) => !used.includes(i) && isSpot(c, plate));
+  return { plate, spot: s ? String(s).trim().toUpperCase() : "" };
+}
+
+function rowsToMap(rows) {
+  const map = new Map();
+  for (const r of rows) { const e = rowToEntry(r); if (e) map.set(e.plate, e.spot); }
   return map;
 }
+function parseText(text) { return rowsToMap(text.split(/\r?\n/).map(l => l.split(/[\s,;:\t|]+/))); }
+function mapToText(map) { return [...map].map(([p, s]) => s ? `${p} ${s}` : p).join("\n"); }
 
 // Swedish standard format: ABC123 or ABC12D.
 function normalizeStd(w) {
@@ -206,22 +389,19 @@ function normalizeStd(w) {
   }
   return { plate: out, fixes };
 }
-
 function hamming(a, b) {
   if (a.length !== b.length) return 99;
   let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
   return d;
 }
 
-// Returns {plate, read, spot, onList, near} or null.
+// OCR text to {plate, read, spot, onList, near}, or null.
 function judge(ocrText, list) {
   const lines = ocrText.split(/\n/).map(clean).filter(l => l.length >= 2);
   const joined = lines.join("");
-  // 1. A listed plate appears as written (also custom plates).
   for (const [plate, spot] of list) {
     if (lines.some(l => l.includes(plate)) || joined.includes(plate)) return { plate, read: plate, spot, onList: true, near: false };
   }
-  // 2. Standard-format candidates from every 6-char window.
   const cands = [];
   for (const l of lines) {
     for (let i = 0; i + 6 <= l.length; i++) {
@@ -231,13 +411,9 @@ function judge(ocrText, list) {
   }
   if (!cands.length) return null;
   cands.sort((a, b) => a.fixes - b.fixes);
-  for (const c of cands) {
-    if (list.has(c.plate)) return { plate: c.plate, read: c.plate, spot: list.get(c.plate), onList: true, near: false };
-  }
-  for (const c of cands) {
-    for (const [plate, spot] of list) {
-      if (hamming(c.plate, plate) === 1) return { plate, read: c.plate, spot, onList: true, near: true };
-    }
+  for (const c of cands) if (list.has(c.plate)) return { plate: c.plate, read: c.plate, spot: list.get(c.plate), onList: true, near: false };
+  for (const c of cands) for (const [plate, spot] of list) {
+    if (hamming(c.plate, plate) === 1) return { plate, read: c.plate, spot, onList: true, near: true };
   }
   return { plate: cands[0].plate, read: cands[0].plate, spot: "", onList: false, near: false };
 }
@@ -247,137 +423,215 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-const EXAMPLE = "ABC123 12\nXYZ98L 43";
-let listText = store.get("pk.list", EXAMPLE);
-let list = parseList(listText);
+let list = parseText(store.get("pk.list", "ABC123 12\nXYZ98L 43"));
 let soundOn = store.get("pk.sound", "1") === "1";
 let redLog = [];
 try { redLog = JSON.parse(store.get("pk.log", "[]")); } catch { redLog = []; }
 
-// ---------- UI ----------
+// ---------- Helpers ----------
 const $ = id => document.getElementById(id);
-const video = $("video"), resultEl = $("result");
+const app = $("app"), video = $("video");
+function bilar(n) { return n === 1 ? "1 bil" : `${n} bilar`; }
+function plateEl(p, cls = "sm") {
+  const d = document.createElement("div");
+  d.className = "plate " + cls;
+  d.innerHTML = '<div class="eu"><svg viewBox="0 0 20 20"><use href="#i-stars"/></svg>S</div><div class="reg"></div>';
+  d.querySelector(".reg").textContent = pretty(p);
+  return d;
+}
+function renderListInfo() { $("listInfo").textContent = `${bilar(list.size)} på listan`; }
+function renderLogCount() { $("logCount").hidden = !redLog.length; $("logCount").textContent = redLog.length; }
+function setStatus(t) { $("status").hidden = !t; $("statusTxt").textContent = t; }
+renderListInfo(); renderLogCount();
+
+// ---------- Result ----------
 let holdUntil = 0, lastShown = "", pending = { plate: "", n: 0 };
 
-function setStatus(t) { $("status").hidden = !t; $("status").textContent = t; }
-
 function show(r) {
-  resultEl.classList.toggle("ok", r.onList);
-  resultEl.classList.toggle("bad", !r.onList);
-  $("verdict").textContent = r.onList ? "Finns på listan" : "Finns inte på listan";
-  $("plateTxt").textContent = r.plate;
-  $("spot").innerHTML = r.onList && r.spot ? `Plats<b>${r.spot}</b>` : "";
-  $("note").textContent = r.near ? `Läste ${r.read}. Kontrollera skylten.` : "";
+  app.classList.toggle("ok", r.onList);
+  app.classList.toggle("bad", !r.onList);
+  $("vIco").innerHTML = `<use href="#${r.onList ? "i-check" : "i-cross"}"/>`;
+  $("verdict").textContent = r.onList ? "Finns på listan" : "Inte på listan";
+  $("plate").classList.remove("blank");
+  $("plateTxt").textContent = pretty(r.plate);
+  const spot = r.onList && r.spot ? r.spot : "";
+  $("bay").classList.toggle("empty", !spot);
+  $("spot").textContent = spot || "–";
+  $("spot").classList.toggle("long", spot.length > 2);
+  $("note").hidden = !r.near;
+  $("note").textContent = r.near ? `Läste ${pretty(r.read)} – kontrollera skylten` : "";
   holdUntil = Date.now() + 4000;
   if (r.plate !== lastShown) { signal(r.onList); lastShown = r.plate; }
 }
 
 function resetResult() {
-  resultEl.classList.remove("ok", "bad");
+  app.classList.remove("ok", "bad");
+  $("vIco").innerHTML = '<use href="#i-scan"/>';
   $("verdict").textContent = "Väntar på skylt";
-  $("plateTxt").textContent = "––––––";
-  $("spot").textContent = ""; $("note").textContent = "";
+  $("plate").classList.add("blank");
+  $("plateTxt").textContent = "ABC 123";
+  $("bay").classList.add("empty"); $("spot").textContent = "–"; $("spot").classList.remove("long");
+  $("note").hidden = true;
   lastShown = "";
 }
 
 let audio;
 function signal(ok) {
   if (!soundOn) return;
-  try { navigator.vibrate && navigator.vibrate(ok ? 80 : [200, 80, 200]); } catch {}
+  try { navigator.vibrate && navigator.vibrate(ok ? 90 : [220, 90, 220]); } catch {}
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = ok ? "sine" : "square"; o.frequency.value = ok ? 1100 : 220;
-    g.gain.value = .15; o.connect(g); g.connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + (ok ? .12 : .35));
+    const tones = ok ? [[880, 0], [1320, .09]] : [[240, 0], [240, .22]];
+    for (const [f, at] of tones) {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      o.type = ok ? "sine" : "square"; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .16);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + .17);
+    }
   } catch {}
 }
 
 function logRed(plate) {
-  const now = Date.now();
   const hit = redLog.find(e => e.plate === plate);
-  if (hit) { hit.time = now; } else redLog.unshift({ plate, time: now });
+  if (hit) hit.time = Date.now(); else redLog.unshift({ plate, time: Date.now() });
   store.set("pk.log", JSON.stringify(redLog));
   renderLogCount();
 }
-function renderLogCount() { $("logCount").textContent = redLog.length; }
-function renderLog() {
-  const ul = $("logList"); ul.innerHTML = "";
-  if (!redLog.length) { ul.innerHTML = '<li class="empty" style="border:0;background:none;padding:0">Inga röda bilar än.</li>'; return; }
-  for (const e of redLog) {
+
+// ---------- List sheet ----------
+let draft = new Map();
+function flash(el, text, err) { el.hidden = !text; el.textContent = text || ""; el.classList.toggle("err", !!err); }
+function renderDraft() {
+  $("draftCount").textContent = bilar(draft.size);
+  const ul = $("rows"); ul.innerHTML = "";
+  if (!draft.size) { ul.innerHTML = '<li class="empty">Listan är tom.</li>'; return; }
+  for (const [p, s] of [...draft].sort((a, b) => a[0].localeCompare(b[0]))) {
     const li = document.createElement("li");
-    const t = new Date(e.time).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
-    li.innerHTML = `<span class="p"></span><span class="t">${t}</span>`;
-    li.querySelector(".p").textContent = e.plate;
-    ul.appendChild(li);
+    li.appendChild(plateEl(p));
+    const sp = document.createElement("span"); sp.className = "spot";
+    sp.innerHTML = s ? "<small>Plats</small>" : '<small>Ingen plats</small>';
+    if (s) sp.append(s);
+    li.appendChild(sp); ul.appendChild(li);
   }
 }
-renderLogCount();
-
-// List sheet
-function updateCount() { $("listCount").textContent = `${parseList($("listInput").value).size} bilar på listan`; }
-$("listBtn").onclick = () => { $("listInput").value = listText; $("soundOn").checked = soundOn; updateCount(); $("listSheet").hidden = false; };
-$("listInput").oninput = updateCount;
-$("listCancel").onclick = () => { $("listSheet").hidden = true; };
-$("listSave").onclick = () => {
-  listText = $("listInput").value; list = parseList(listText); store.set("pk.list", listText);
-  soundOn = $("soundOn").checked; store.set("pk.sound", soundOn ? "1" : "0");
-  $("listSheet").hidden = true; resetResult();
+$("listBtn").onclick = () => {
+  draft = new Map(list); $("soundOn").checked = soundOn;
+  $("listInput").hidden = true; $("rows").hidden = false; flash($("flash"));
+  renderDraft(); $("listSheet").hidden = false;
 };
-// Log sheet
-$("logBtn").onclick = () => { renderLog(); $("logSheet").hidden = false; };
+$("textBtn").onclick = () => {
+  const ta = $("listInput");
+  if (ta.hidden) { ta.value = mapToText(draft); ta.hidden = false; $("rows").hidden = true; ta.focus(); }
+  else { draft = parseText(ta.value); ta.hidden = true; $("rows").hidden = false; renderDraft(); }
+};
+$("listInput").oninput = () => { draft = parseText($("listInput").value); $("draftCount").textContent = bilar(draft.size); };
+$("fileBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    let rows;
+    if (/\.(xlsx|xls|ods)$/i.test(f.name)) {
+      await loadXlsx();
+      const wb = XLSX.read(await f.arrayBuffer());
+      rows = wb.SheetNames.flatMap(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "" }));
+    } else {
+      rows = (await f.text()).split(/\r?\n/).map(l => l.split(/[\s,;:\t|]+/));
+    }
+    const m = rowsToMap(rows);
+    if (!m.size) { flash($("flash"), `Hittade inga registreringsnummer i ${f.name}.`, true); return; }
+    draft = m; $("listInput").hidden = true; $("rows").hidden = false; renderDraft();
+    flash($("flash"), `Hittade ${bilar(m.size)} i ${f.name}. Kontrollera listan och tryck på Spara listan.`);
+  } catch { flash($("flash"), `Kunde inte läsa ${f.name}. Spara filen som Excel eller CSV och försök igen.`, true); }
+};
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload = ok; s.onerror = fail; document.head.appendChild(s);
+  });
+}
+function closeList() { $("listSheet").hidden = true; }
+$("listClose").onclick = closeList; $("listCancel").onclick = closeList;
+$("listSave").onclick = () => {
+  if (!$("listInput").hidden) draft = parseText($("listInput").value);
+  list = new Map(draft); store.set("pk.list", mapToText(list));
+  soundOn = $("soundOn").checked; store.set("pk.sound", soundOn ? "1" : "0");
+  renderListInfo(); resetResult(); closeList();
+};
+
+// ---------- Red log sheet ----------
+function hhmm(t) { return new Date(t).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }); }
+function renderLog() {
+  $("logHeadCount").textContent = bilar(redLog.length);
+  const ul = $("logList"); ul.innerHTML = "";
+  if (!redLog.length) { ul.innerHTML = '<li class="empty">Inga röda bilar än.</li>'; return; }
+  for (const e of redLog) {
+    const li = document.createElement("li");
+    li.appendChild(plateEl(e.plate));
+    const t = document.createElement("span"); t.className = "time"; t.textContent = hhmm(e.time);
+    li.appendChild(t); ul.appendChild(li);
+  }
+}
+$("logBtn").onclick = () => { flash($("logFlash")); renderLog(); $("logSheet").hidden = false; };
 $("logClose").onclick = () => { $("logSheet").hidden = true; };
-$("logClear").onclick = () => { redLog = []; store.set("pk.log", "[]"); renderLog(); renderLogCount(); };
+$("logClear").onclick = () => { redLog = []; store.set("pk.log", "[]"); renderLog(); renderLogCount(); flash($("logFlash")); };
+$("logCopy").onclick = async () => {
+  const text = redLog.map(e => `${pretty(e.plate)}  kl. ${hhmm(e.time)}`).join("\n");
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); flash($("logFlash"), "Kopierat. Klistra in i ett sms eller mejl."); }
+  catch { flash($("logFlash"), "Kunde inte kopiera. Håll fingret på en rad för att markera texten.", true); }
+};
 
 // ---------- Camera + OCR ----------
 let worker, running = false, wakeLock;
 const crop = document.createElement("canvas");
 const ctx = crop.getContext("2d", { willReadFrequently: true });
 
+function setMsg(html, err) { $("msg").hidden = !html; $("msg").innerHTML = html || ""; $("msg").classList.toggle("error", !!err); }
+
 async function start() {
   if (running) { stop(); return; }
   $("startBtn").disabled = true;
   try {
-    $("camMsg").textContent = "Startar kameran …";
+    setMsg(""); setStatus("Startar kameran");
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
     });
-    video.srcObject = stream; await video.play();
-    $("camMsg").hidden = true; $("guide").hidden = false;
+    video.srcObject = stream; video.hidden = false; await video.play();
+    $("lot").hidden = true;
     if (!worker) {
-      setStatus("Laddar textläsaren …");
+      setStatus("Laddar textläsaren");
       worker = await Tesseract.createWorker("eng", 1);
-      await worker.setParameters({
-        tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ",
-        tessedit_pageseg_mode: "6",
-      });
+      await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", tessedit_pageseg_mode: "6" });
     }
     try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
-    running = true; setStatus("Läser …");
-    $("startBtn").textContent = "Stoppa"; $("startBtn").classList.remove("primary");
+    running = true; setStatus("Läser skyltar");
+    $("startBtn").classList.add("on"); $("startTxt").textContent = "Stoppa"; $("startBtn").setAttribute("aria-label", "Stoppa kameran");
     loop();
   } catch (e) {
-    $("camMsg").hidden = false;
-    $("camMsg").textContent = e && e.name === "NotAllowedError"
-      ? "Kameran är blockerad. Tillåt kameran för den här sidan i webbläsarens inställningar och försök igen."
-      : "Kameran kunde inte starta. Ladda om sidan och försök igen.";
-    setStatus("");
+    stopStream(); setStatus("");
+    setMsg(e && e.name === "NotAllowedError"
+      ? "Kameran är blockerad. Tillåt kameran för den här sidan i webbläsarens inställningar och tryck på Starta igen."
+      : "Kameran kunde inte starta. Ladda om sidan och försök igen.", true);
   } finally { $("startBtn").disabled = false; }
 }
 
-function stop() {
-  running = false;
+function stopStream() {
   const s = video.srcObject; if (s) s.getTracks().forEach(t => t.stop());
-  video.srcObject = null;
+  video.srcObject = null; video.hidden = true; $("lot").hidden = false;
+}
+function stop() {
+  running = false; stopStream();
   try { wakeLock && wakeLock.release(); } catch {}
-  $("guide").hidden = true; $("camMsg").hidden = false;
-  $("camMsg").innerHTML = "Tryck på <b>&nbsp;Starta kameran&nbsp;</b> och håll skylten inom ramen.";
-  $("startBtn").textContent = "Starta kameran"; $("startBtn").classList.add("primary");
-  setStatus("");
+  $("startBtn").classList.remove("on"); $("startTxt").textContent = "Starta"; $("startBtn").setAttribute("aria-label", "Starta kameran");
+  setStatus(""); resetResult();
+  setMsg("Tryck på <b>Starta</b> och gå långsamt längs raden av bilar.");
 }
 
-// Copy the part of the frame under the guide box, enlarged and in grey.
+// Copy the part of the frame inside the viewfinder, enlarged, grey and with full contrast.
 function grab() {
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return false;
@@ -410,10 +664,10 @@ async function loop() {
     const r = judge(text, list);
     if (r && r.onList) { pending = { plate: "", n: 0 }; show(r); }
     else if (r) {
-      // A red result must be read twice in a row, so one bad read gives no alarm.
+      // A red result needs two reads in a row, so one bad read gives no alarm.
       pending = pending.plate === r.plate ? { plate: r.plate, n: pending.n + 1 } : { plate: r.plate, n: 1 };
       if (pending.n >= 2) { show(r); logRed(r.plate); }
-    } else if (Date.now() > holdUntil && lastShown) { resetResult(); }
+    } else if (Date.now() > holdUntil && lastShown) resetResult();
   }
 }
 
