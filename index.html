@@ -329,7 +329,7 @@
   </div>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js"></script>
 <script>
 // ---------- Plate logic ----------
 const TO_LETTER = { "0": "O", "1": "I", "2": "Z", "4": "A", "5": "S", "6": "G", "7": "T", "8": "B" };
@@ -574,8 +574,69 @@ $("logCopy").onclick = async () => {
   catch { flash($("logFlash"), "Kunde inte kopiera. Håll fingret på en rad för att markera texten.", true); }
 };
 
-// ---------- Camera + OCR ----------
-let worker, running = false, wakeLock;
+// ---------- Plate reader ----------
+// One model finds the plates in the picture, the other reads the text on each plate.
+const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+const ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_";
+const DET = 384, OCR_W = 128, OCR_H = 64, SLOTS = 10;
+
+async function loadModels() {
+  ort.env.wasm.wasmPaths = ORT;
+  const opt = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
+  const [det, ocr] = await Promise.all([
+    ort.InferenceSession.create("models/plate-detector.onnx", opt),
+    ort.InferenceSession.create("models/plate-reader.onnx", opt),
+  ]);
+  return { det, ocr };
+}
+
+function canvas2d(w, h, fill) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  if (fill) { g.fillStyle = fill; g.fillRect(0, 0, w, h); }
+  return g;
+}
+
+// Find plates in src (a canvas), biggest first. Returns [{box, score}].
+async function findPlates(src) {
+  const r = Math.min(DET / src.width, DET / src.height), nw = Math.round(src.width * r), nh = Math.round(src.height * r);
+  const dw = (DET - nw) / 2, dh = (DET - nh) / 2;
+  const g = canvas2d(DET, DET, "rgb(114,114,114)");
+  g.drawImage(src, 0, 0, src.width, src.height, dw, dh, nw, nh);
+  const px = g.getImageData(0, 0, DET, DET).data, n = DET * DET, f = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) { f[i] = px[i * 4] / 255; f[n + i] = px[i * 4 + 1] / 255; f[2 * n + i] = px[i * 4 + 2] / 255; }
+  const out = await models.det.run({ [models.det.inputNames[0]]: new ort.Tensor("float32", f, [1, 3, DET, DET]) });
+  const p = out[models.det.outputNames[0]], cols = p.dims[1], found = [];
+  for (let k = 0; k < p.dims[0]; k++) {
+    const o = k * cols, score = p.data[o + 6];
+    if (score < 0.4) continue;
+    found.push({ score, box: [(p.data[o + 1] - dw) / r, (p.data[o + 2] - dh) / r, (p.data[o + 3] - dw) / r, (p.data[o + 4] - dh) / r] });
+  }
+  const area = b => (b[2] - b[0]) * (b[3] - b[1]);
+  return found.sort((a, b) => area(b.box) - area(a.box));
+}
+
+// Read the text on one plate. Returns {text, conf}, conf is the weakest character's probability.
+async function readPlate(src, [x1, y1, x2, y2]) {
+  const mx = (x2 - x1) * 0.04, my = (y2 - y1) * 0.08;
+  const ax = Math.max(0, x1 - mx), ay = Math.max(0, y1 - my), bx = Math.min(src.width, x2 + mx), by = Math.min(src.height, y2 + my);
+  const g = canvas2d(OCR_W, OCR_H);
+  g.drawImage(src, ax, ay, bx - ax, by - ay, 0, 0, OCR_W, OCR_H);
+  const px = g.getImageData(0, 0, OCR_W, OCR_H).data, n = OCR_W * OCR_H, u8 = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) { u8[i * 3] = px[i * 4]; u8[i * 3 + 1] = px[i * 4 + 1]; u8[i * 3 + 2] = px[i * 4 + 2]; }
+  const out = await models.ocr.run({ [models.ocr.inputNames[0]]: new ort.Tensor("uint8", u8, [1, OCR_H, OCR_W, 3]) });
+  const t = out.plate.data;
+  let text = "", conf = 1;
+  for (let s = 0; s < SLOTS; s++) {
+    let best = 0;
+    for (let j = 1; j < ALPHA.length; j++) if (t[s * ALPHA.length + j] > t[s * ALPHA.length + best]) best = j;
+    if (ALPHA[best] !== "_") { text += ALPHA[best]; conf = Math.min(conf, t[s * ALPHA.length + best]); }
+  }
+  return { text, conf };
+}
+
+// ---------- Camera ----------
+let models, running = false, wakeLock;
 const crop = document.createElement("canvas");
 const ctx = crop.getContext("2d", { willReadFrequently: true });
 
@@ -591,10 +652,9 @@ async function start() {
     });
     video.srcObject = stream; video.hidden = false; await video.play();
     $("lot").hidden = true;
-    if (!worker) {
-      setStatus("Laddar textläsaren");
-      worker = await Tesseract.createWorker("eng", 1);
-      await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", tessedit_pageseg_mode: "6" });
+    if (!models) {
+      setStatus("Laddar skyltläsaren");
+      models = await loadModels();
     }
     try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
@@ -621,37 +681,34 @@ function stop() {
   setMsg("Tryck på <b>Starta</b> och gå långsamt längs raden av bilar.");
 }
 
-// Copy the part of the frame inside the viewfinder, enlarged, grey and with full contrast.
+// Copy the area around the viewfinder: a little wider than the frame, and as high as it is wide.
 function grab() {
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return false;
   const box = video.getBoundingClientRect(), g = $("guide").getBoundingClientRect();
   const scale = Math.max(box.width / vw, box.height / vh);
   const offX = (vw * scale - box.width) / 2, offY = (vh * scale - box.height) / 2;
-  const sx = (g.left - box.left + offX) / scale, sy = (g.top - box.top + offY) / scale;
-  const sw = g.width / scale, sh = g.height / scale;
-  const W = 900, H = Math.round(W * sh / sw);
-  crop.width = W; crop.height = H;
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
-  const img = ctx.getImageData(0, 0, W, H), d = img.data;
-  let lo = 255, hi = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
-    d[i] = y; if (y < lo) lo = y; if (y > hi) hi = y;
-  }
-  const k = 255 / Math.max(40, hi - lo);
-  for (let i = 0; i < d.length; i += 4) { const y = (d[i] - lo) * k; d[i] = d[i + 1] = d[i + 2] = y; }
-  ctx.putImageData(img, 0, 0);
+  const cx = (g.left + g.width / 2 - box.left + offX) / scale, cy = (g.top + g.height / 2 - box.top + offY) / scale;
+  const sw = Math.min(vw, g.width * 1.2 / scale), sh = Math.min(vh, sw * 0.75);
+  const sx = Math.min(Math.max(0, cx - sw / 2), vw - sw), sy = Math.min(Math.max(0, cy - sh / 2), vh - sh);
+  crop.width = Math.round(sw); crop.height = Math.round(sh);
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
   return true;
 }
 
 async function loop() {
   while (running) {
+    // Give the page one frame between reads, so the video and the buttons stay live.
+    await new Promise(r => setTimeout(r, 16));
     if (document.hidden || !grab()) { await new Promise(r => setTimeout(r, 300)); continue; }
-    let text = "";
-    try { text = (await worker.recognize(crop)).data.text; } catch { continue; }
+    let read = null;
+    try {
+      // Only the biggest plate counts: that is the car in front of the phone.
+      const [p] = await findPlates(crop);
+      if (p) read = await readPlate(crop, p.box);
+    } catch { await new Promise(r => setTimeout(r, 300)); continue; }
     if (!running) break;
-    const r = judge(text, list);
+    const r = read && read.conf >= 0.5 ? judge(read.text, list) : null;
     if (r && r.onList) { pending = { plate: "", n: 0 }; show(r); }
     else if (r) {
       // A red result needs two reads in a row, so one bad read gives no alarm.
