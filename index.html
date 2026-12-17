@@ -146,6 +146,26 @@
   .bay small { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
   .bay b { font: 800 68px/1 var(--ui); padding-top: 8px; font-variant-numeric: tabular-nums; }
   .bay b.long { font-size: 44px; }
+  .app.bad .bay { cursor: pointer; }
+  .addspot {
+    min-width: 72px; padding: 12px 12px 9px; border-radius: 14px; background: rgba(0,0,0,.22);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  }
+  .addspot span { font: 800 40px/1 var(--ui); letter-spacing: 0; }
+  .spotform { grid-column: 1 / -1; display: flex; gap: 10px; }
+  .spotform input {
+    flex: 1; min-width: 0; height: 52px; border-radius: 12px; border: 0; padding: 4px 14px 0;
+    font: 800 24px/1 var(--ui); background: #fff; color: #111;
+  }
+  .spotform .btn { flex: none; background: var(--asphalt); color: #fff; }
+  .rows .spotin {
+    width: 76px; height: 40px; margin-left: auto; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--asphalt-2); color: var(--paint); text-align: center; padding-top: 3px;
+    font: 800 20px/1 var(--ui); font-variant-numeric: tabular-nums;
+  }
+  .rows .spotin::placeholder { color: var(--muted); font: 600 13px/1 var(--ui); }
+  .rows .spotin + .time { margin-left: 0; }
 
   /* ---------- Controls ---------- */
   .controls {
@@ -287,6 +307,11 @@
       <div><span class="note" id="note" hidden></span></div>
     </div>
     <div class="bay" id="bay" hidden><small>Plats</small><b id="spot">–</b></div>
+    <button class="addspot" id="addSpot" hidden><span>+</span>Plats</button>
+    <form class="spotform" id="spotForm" hidden>
+      <input id="spotIn" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Platsnummer" aria-label="Platsnummer">
+      <button class="btn" type="submit">Spara</button>
+    </form>
   </section>
 
   <nav class="controls">
@@ -438,7 +463,7 @@ function setStatus(t) { $("status").hidden = !t; $("statusTxt").textContent = t;
 renderListInfo(); renderLogCount();
 
 // ---------- Result ----------
-let holdUntil = 0, lastShown = "", pending = { plate: "", n: 0 };
+let holdUntil = 0, lastShown = "", pending = { plate: "", n: 0 }, editing = "";
 
 function show(r) {
   app.classList.toggle("ok", r.onList);
@@ -447,10 +472,7 @@ function show(r) {
   $("verdict").textContent = r.onList ? "Finns på listan" : "Inte på listan";
   $("plate").classList.remove("blank");
   $("plateTxt").textContent = pretty(r.plate);
-  const spot = r.onList && r.spot ? r.spot : "";
-  $("bay").hidden = !spot;
-  $("spot").textContent = spot || "–";
-  $("spot").classList.toggle("long", spot.length > 2);
+  showSpot(r.onList ? r.spot || "" : redSpot(r.plate), !r.onList);
   $("note").hidden = !r.near;
   $("note").textContent = r.near ? `Läste ${pretty(r.read)} – kontrollera skylten` : "";
   holdUntil = Date.now() + 4000;
@@ -464,9 +486,43 @@ function resetResult() {
   $("plate").classList.add("blank");
   $("plateTxt").textContent = "ABC 123";
   $("bay").hidden = true; $("spot").textContent = ""; $("spot").classList.remove("long");
+  $("addSpot").hidden = true; $("spotForm").hidden = true; editing = "";
   $("note").hidden = true;
   lastShown = "";
 }
+
+// The space number on the card. A red car without one gets the "+ Plats" button.
+function showSpot(spot, red) {
+  $("bay").hidden = !spot;
+  $("spot").textContent = spot || "–";
+  $("spot").classList.toggle("long", spot.length > 2);
+  $("addSpot").hidden = !red || !!spot;
+}
+
+// ---------- Space number for a red car ----------
+// While the form is open, the scanner pauses and the card stays.
+function redSpot(plate) { return (redLog.find(e => e.plate === plate) || {}).spot || ""; }
+function setRedSpot(plate, spot) {
+  const e = redLog.find(x => x.plate === plate);
+  if (!e) return;
+  e.spot = spot; store.set("pk.log", JSON.stringify(redLog));
+}
+function editSpot() {
+  if (!lastShown || !app.classList.contains("bad")) return;
+  editing = lastShown;
+  $("bay").hidden = true; $("addSpot").hidden = true; $("spotForm").hidden = false;
+  $("spotIn").value = redSpot(editing); $("spotIn").focus();
+}
+$("addSpot").onclick = editSpot;
+$("bay").onclick = editSpot;
+$("spotForm").onsubmit = e => {
+  e.preventDefault();
+  const spot = $("spotIn").value.trim();
+  setRedSpot(editing, spot);
+  $("spotForm").hidden = true; $("spotIn").blur(); editing = "";
+  showSpot(spot, true);
+  holdUntil = Date.now() + 4000;
+};
 
 let audio;
 function signal(ok) {
@@ -563,15 +619,19 @@ function renderLog() {
   for (const e of redLog) {
     const li = document.createElement("li");
     li.appendChild(plateEl(e.plate));
+    const s = document.createElement("input");
+    Object.assign(s, { className: "spotin", inputMode: "numeric", maxLength: 5, autocomplete: "off", placeholder: "Plats", value: e.spot || "" });
+    s.setAttribute("aria-label", `Plats för ${pretty(e.plate)}`);
+    s.onchange = () => setRedSpot(e.plate, s.value.trim());
     const t = document.createElement("span"); t.className = "time"; t.textContent = hhmm(e.time);
-    li.appendChild(t); ul.appendChild(li);
+    li.append(s, t); ul.appendChild(li);
   }
 }
 $("logBtn").onclick = () => { flash($("logFlash")); renderLog(); $("logSheet").hidden = false; };
 $("logClose").onclick = () => { $("logSheet").hidden = true; };
 $("logClear").onclick = () => { redLog = []; store.set("pk.log", "[]"); renderLog(); renderLogCount(); flash($("logFlash")); };
 $("logCopy").onclick = async () => {
-  const text = redLog.map(e => `${pretty(e.plate)}  kl. ${hhmm(e.time)}`).join("\n");
+  const text = redLog.map(e => `${pretty(e.plate)}  ${e.spot ? `plats ${e.spot}  ` : ""}kl. ${hhmm(e.time)}`).join("\n");
   if (!text) return;
   try { await navigator.clipboard.writeText(text); flash($("logFlash"), "Kopierat. Klistra in i ett sms eller mejl."); }
   catch { flash($("logFlash"), "Kunde inte kopiera. Håll fingret på en rad för att markera texten.", true); }
@@ -703,7 +763,7 @@ async function loop() {
   while (running) {
     // Give the page one frame between reads, so the video and the buttons stay live.
     await new Promise(r => setTimeout(r, 16));
-    if (document.hidden || !grab()) { await new Promise(r => setTimeout(r, 300)); continue; }
+    if (document.hidden || editing || !grab()) { await new Promise(r => setTimeout(r, 300)); continue; }
     let read = null;
     try {
       // Only the biggest plate counts: that is the car in front of the phone.
